@@ -26,25 +26,52 @@ function render_site_header(string $context = 'public', ?array $previewBranding 
             }
         }
     }
-    $navItems = $isPublic
-        ? [
+    if ($context === 'public') {
+        $navItems = [
+            ['Product', '#product'],
+            ['Solutions', '#solutions'],
+            ['Features', '#features'],
+            ['For institutions', '#institutions'],
+            ['About', '#about'],
+            ['Contact', '#contact'],
+        ];
+    } elseif ($isPublic) {
+        $navItems = [
             ['Panels', '#panels'],
             ['Features', '#features'],
             ['Fee plans', '#plans'],
             ['Payments', '#payments'],
             ['Admissions', '#admission'],
             ['Administration', '#admin'],
-        ]
-        : [
-            ['Overview', $context === 'parent' ? '/parent/dashboard' : '/admin/dashboard'],
-            ['Students', $context === 'parent' ? '/parent/children' : '/admin/students/index'],
-            ['Fees', $context === 'parent' ? '/parent/fees/index' : '/admin/fees/structures'],
         ];
+    } elseif ($context === 'parent') {
+        $navItems = [
+            ['Overview', '/parent/dashboard'],
+            ['Students', '/parent/children'],
+            ['Fees', '/parent/fees/index'],
+        ];
+    } elseif ($context === 'student') {
+        $navItems = [
+            ['Overview', '/student/dashboard'],
+            ['Timetable', '/student/timetable'],
+            ['Attendance', '/student/attendance'],
+            ['Fees', '/student/fees'],
+            ['Notifications', '/student/notifications'],
+        ];
+    } else {
+        $navItems = [
+            ['Overview', '/admin/dashboard'],
+            ['Students', '/admin/students/index'],
+            ['Fees', '/admin/fees/structures'],
+        ];
+    }
     $brandHref = $context === 'public'
         ? '#top'
-        : route_url(current_platform_admin() !== null ? '/platform-admin/dashboard' : '/');
+        : route_url(current_platform_admin() !== null
+            ? '/platform-admin/dashboard'
+            : ($context === 'student' ? '/student/dashboard' : '/'));
     ?>
-<nav class="navbar navbar-expand-lg site-navbar<?php echo $isPublic ? ' site-navbar-public' : ' site-navbar-app'; ?>" id="site-nav">
+<nav class="navbar navbar-expand-lg site-navbar<?php echo $isPublic ? ' site-navbar-public' : ' site-navbar-app'; ?>" id="site-nav" aria-label="Primary navigation">
     <div class="container">
         <a class="navbar-brand site-brand" href="<?php echo e($brandHref); ?>" aria-label="<?php echo e(is_array($institutionBranding) ? $institutionBranding['name'] : 'FeesPortal'); ?>">
             <?php if (is_array($institutionBranding)
@@ -55,7 +82,11 @@ function render_site_header(string $context = 'public', ?array $previewBranding 
                 );
                 $logoUrl = $context === 'public-placeholder'
                     ? route_url('/institution-logo?institution_code=' . rawurlencode((string) $institutionBranding['code']) . '&v=' . $logoVersion)
-                    : route_url(($context === 'parent' ? '/parent/institution-logo' : '/admin/institution-logo') . '?v=' . $logoVersion);
+                    : route_url(match ($context) {
+                        'parent' => '/parent/institution-logo',
+                        'student' => '/student/institution-logo',
+                        default => '/admin/institution-logo',
+                    } . '?v=' . $logoVersion);
                 ?>
                 <img class="institution-branding-logo" src="<?php echo e($logoUrl); ?>" alt="">
             <?php else: ?>
@@ -79,9 +110,18 @@ function render_site_header(string $context = 'public', ?array $previewBranding 
             </ul>
             <?php if ($isPublic): ?>
                 <div class="d-flex align-items-center gap-2">
+                    <?php if ($context === 'public'): ?>
+                        <a class="btn btn-sm landing-nav-demo" href="#contact">Request a Demo</a>
+                    <?php endif; ?>
                     <?php if (is_authenticated()): ?>
                         <a class="btn btn-outline-light btn-sm px-3 py-2" href="<?php echo e(route_url(authenticated_dashboard_route())); ?>">Go to Dashboard</a>
                     <?php elseif ($context === 'public'): ?>
+                        <a class="btn btn-outline-light btn-sm px-3 py-2"
+                            href="<?php echo e(route_url('/login/student')); ?>"
+                            data-bs-toggle="modal" data-bs-target="#student-login-modal"
+                            aria-controls="student-login-modal">
+                            <i class="bi bi-mortarboard me-1" aria-hidden="true"></i>Student Login
+                        </a>
                         <a class="btn btn-outline-light btn-sm px-3 py-2" href="<?php echo e(route_url('/login')); ?>"
                             data-bs-toggle="modal" data-bs-target="#login-modal"
                             aria-controls="login-modal">Sign in</a>
@@ -94,7 +134,11 @@ function render_site_header(string $context = 'public', ?array $previewBranding 
                     <?php if (is_array($institutionBranding) && !$isPublic): ?>
                         <span class="workspace-label institution-branding-label">
                             <?php if (institution_branding_logo_file(is_string($institutionBranding['logo_path'] ?? null) ? $institutionBranding['logo_path'] : null) !== null): ?>
-                                <img class="institution-branding-logo" src="<?php echo e(route_url(($context === 'parent' ? '/parent/institution-logo' : '/admin/institution-logo') . '?v=' . institution_branding_logo_version((string) $institutionBranding['logo_path']))); ?>" alt="">
+                                <img class="institution-branding-logo" src="<?php echo e(route_url(match ($context) {
+                                    'parent' => '/parent/institution-logo',
+                                    'student' => '/student/institution-logo',
+                                    default => '/admin/institution-logo',
+                                } . '?v=' . institution_branding_logo_version((string) $institutionBranding['logo_path']))); ?>" alt="">
                             <?php endif; ?>
                             <?php echo e($institutionBranding['name']); ?>
                         </span>
@@ -115,6 +159,9 @@ function render_site_header(string $context = 'public', ?array $previewBranding 
                         } elseif ($context === 'parent') {
                             $workspaceLabel = (string) ($_SESSION['user']['full_name'] ?? 'Parent')
                                 . ' · Active account';
+                        } elseif ($context === 'student') {
+                            $workspaceLabel = (string) ($_SESSION['user']['full_name'] ?? 'Student')
+                                . ' · Student Portal';
                         }
                         echo e($workspaceLabel);
                     ?></span>

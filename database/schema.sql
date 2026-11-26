@@ -180,27 +180,31 @@ CREATE TABLE IF NOT EXISTS users (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     institution_id BIGINT UNSIGNED NOT NULL,
     role_id BIGINT UNSIGNED NULL,
-    user_type ENUM('super_admin','admin','staff','parent') NOT NULL DEFAULT 'parent',
+    user_type ENUM('super_admin','admin','staff','parent','student') NOT NULL DEFAULT 'parent',
     full_name VARCHAR(150) NOT NULL,
     username VARCHAR(100) NULL,
+    student_id BIGINT UNSIGNED NULL,
     email VARCHAR(255) NULL,
     mobile VARCHAR(20) NULL,
     password_hash VARCHAR(255) NULL,
+    must_change_password TINYINT(1) NOT NULL DEFAULT 0,
     otp_secret VARCHAR(255) NULL,
     otp_last_sent_at DATETIME NULL,
     mobile_verified_at DATETIME NULL,
     email_verified_at DATETIME NULL,
-    status ENUM('pending','active','inactive','suspended','blocked') NOT NULL DEFAULT 'pending',
+    status ENUM('pending','active','inactive','suspended','blocked','disabled') NOT NULL DEFAULT 'pending',
     last_login_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_users_institution_id (institution_id, id),
     UNIQUE KEY uq_users_username_institution (institution_id, username),
+    UNIQUE KEY uq_users_institution_student_id (institution_id, student_id),
     UNIQUE KEY uq_users_email_institution (institution_id, email),
     UNIQUE KEY uq_users_mobile_institution (institution_id, mobile),
     KEY idx_users_institution_status (institution_id, status),
     KEY idx_users_role (role_id),
+    CONSTRAINT chk_student_user_link CHECK (user_type <> 'student' OR student_id IS NOT NULL),
     CONSTRAINT fk_users_institution FOREIGN KEY (institution_id) REFERENCES institutions(id) ON DELETE CASCADE,
     CONSTRAINT fk_users_role FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -287,7 +291,7 @@ BEGIN
     IF NEW.is_system NOT IN (0, 1)
        OR (NEW.is_system = 1 AND (
             NEW.institution_id IS NOT NULL
-            OR BINARY NEW.name NOT IN ('super_admin', 'admin', 'staff', 'parent')
+            OR BINARY NEW.name NOT IN ('super_admin', 'admin', 'staff', 'parent', 'student')
        ))
        OR (NEW.is_system = 0 AND NEW.institution_id IS NULL) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The role has an invalid system or institution association.';
@@ -301,7 +305,7 @@ BEGIN
     IF NEW.is_system NOT IN (0, 1)
        OR (NEW.is_system = 1 AND (
             NEW.institution_id IS NOT NULL
-            OR BINARY NEW.name NOT IN ('super_admin', 'admin', 'staff', 'parent')
+            OR BINARY NEW.name NOT IN ('super_admin', 'admin', 'staff', 'parent', 'student')
        ))
        OR (NEW.is_system = 0 AND NEW.institution_id IS NULL) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The role has an invalid system or institution association.';
@@ -586,6 +590,8 @@ CREATE TABLE IF NOT EXISTS students (
     full_name VARCHAR(150) NOT NULL,
     date_of_birth DATE NULL,
     gender ENUM('male','female','other','prefer_not_to_say') NULL,
+    mobile VARCHAR(20) NULL,
+    email VARCHAR(255) NULL,
     photo_path VARCHAR(255) NULL,
     admission_date DATE NOT NULL,
     status ENUM('prospect','admitted','active','inactive','graduated','withdrawn') NOT NULL DEFAULT 'prospect',
@@ -603,6 +609,11 @@ CREATE TABLE IF NOT EXISTS students (
     CONSTRAINT fk_students_class FOREIGN KEY (institution_id, class_id) REFERENCES classes(institution_id, id) ON DELETE RESTRICT,
     CONSTRAINT fk_students_batch FOREIGN KEY (institution_id, batch_id) REFERENCES batches(institution_id, id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE users
+    ADD CONSTRAINT fk_users_student_institution
+        FOREIGN KEY (institution_id, student_id)
+        REFERENCES students(institution_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 CREATE TABLE IF NOT EXISTS attendance_records (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -1094,13 +1105,40 @@ CREATE TABLE IF NOT EXISTS holidays (
     start_date DATE NOT NULL,
     end_date DATE NULL,
     description TEXT NULL,
+    category ENUM('public','institutional','academic_break') NOT NULL DEFAULT 'institutional',
     is_recurring TINYINT(1) NOT NULL DEFAULT 0,
     status ENUM('active','inactive') NOT NULL DEFAULT 'active',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_holidays_institution_date (institution_id, start_date),
+    KEY idx_holidays_calendar_scope (institution_id, status, category, start_date),
     CONSTRAINT fk_holidays_institution FOREIGN KEY (institution_id) REFERENCES institutions(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS institutional_events (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    institution_id BIGINT UNSIGNED NOT NULL,
+    title VARCHAR(180) NOT NULL,
+    description TEXT NULL,
+    start_at DATETIME NOT NULL,
+    end_at DATETIME NOT NULL,
+    venue VARCHAR(255) NULL,
+    category ENUM('academic','cultural','sports','meeting','other') NOT NULL DEFAULT 'other',
+    status ENUM('draft','published','cancelled') NOT NULL DEFAULT 'draft',
+    visibility ENUM('institution','staff','parents') NOT NULL DEFAULT 'institution',
+    created_by BIGINT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_institutional_events_scope_id (institution_id, id),
+    KEY idx_institutional_events_calendar (institution_id, start_at, end_at, status),
+    KEY idx_institutional_events_venue (institution_id, venue, start_at, end_at),
+    CONSTRAINT chk_institutional_events_time CHECK (end_at > start_at),
+    CONSTRAINT fk_institutional_events_institution
+        FOREIGN KEY (institution_id) REFERENCES institutions(id) ON DELETE CASCADE,
+    CONSTRAINT fk_institutional_events_creator
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS announcements (

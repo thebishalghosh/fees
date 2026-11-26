@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/page-placeholder.php';
 require_once __DIR__ . '/../../services/student-management-service.php';
+require_once __DIR__ . '/../../services/student-auth-service.php';
 
 require_http_methods(['GET', 'HEAD']);
 require_placeholder_route_access();
@@ -12,13 +13,20 @@ if (!is_int($studentId) || $studentId < 1) {
     http_response_code(404);
     exit('Student not found.');
 }
-$student = student_management_get_student(db_connect(), $institutionId, $studentId);
+$db = db_connect();
+$student = student_management_get_student($db, $institutionId, $studentId);
 if ($student === null) {
     http_response_code(404);
     exit('Student not found.');
 }
 $canManage = user_has_permission('students.edit') || user_has_permission('students.delete')
     || (($user = current_user()) !== null && ($user['role_is_system'] ?? true) && user_has_permission('students.manage'));
+$canManageStudentAccount = user_has_permission('students.edit')
+    || (($user = current_user()) !== null && ($user['role_is_system'] ?? true) && user_has_permission('students.manage'));
+$studentAuthSchemaReady = student_auth_schema_ready($db);
+$studentAccount = $studentAuthSchemaReady
+    ? student_auth_account_summary($db, $institutionId, $studentId)
+    : null;
 $statusClass = in_array($student['status'], ['active', 'admitted', 'prospect'], true)
     ? $student['status']
     : 'inactive';
@@ -43,7 +51,13 @@ render_app_page_start('Student Details', 'View saved student, academic placement
                 array_filter(explode(' ', trim((string) $student['full_name'])))
             ));
             ?>
-            <span class="students-avatar students-avatar-large" aria-hidden="true"><?php echo e($initials); ?></span>
+            <span class="students-avatar students-avatar-large">
+                <?php if (!empty($student['photo_path'])): ?>
+                    <img src="<?php echo e(route_url('/admin/students/photo') . '?id=' . $studentId); ?>" alt="">
+                <?php else: ?>
+                    <span aria-hidden="true"><?php echo e($initials); ?></span>
+                <?php endif; ?>
+            </span>
             <div>
                 <span class="students-record-reference">Student #<?php echo e((string) $student['id']); ?> · <?php echo e($student['student_code']); ?></span>
                 <h2 id="student-detail-title"><?php echo e($student['full_name']); ?></h2>
@@ -102,6 +116,46 @@ render_app_page_start('Student Details', 'View saved student, academic placement
             </dl>
         </article>
     </div>
+</section>
+
+<section class="students-detail-panel" aria-labelledby="student-portal-account-title">
+    <div class="students-related-heading">
+        <div><h2 id="student-portal-account-title">Student Portal account</h2><p>Passwords are never shown or returned by this page.</p></div>
+    </div>
+    <?php if (!$studentAuthSchemaReady): ?>
+        <div class="alert alert-warning mb-0" role="status">Apply the student authentication migration before creating Student Portal accounts.</div>
+    <?php elseif (is_array($studentAccount)): ?>
+        <p class="mb-0">
+            Account status: <strong><?php echo e(ucfirst((string) $studentAccount['status'])); ?></strong>.
+            <?php echo (bool) $studentAccount['must_change_password']
+                ? 'The student must change the temporary password at first sign-in.'
+                : 'The student has completed the first-login password change.'; ?>
+        </p>
+        <?php if ($studentAccount['email_verified_at'] === null): ?><p class="text-muted mt-2 mb-0">No verified recovery email is set.</p><?php endif; ?>
+    <?php elseif ($canManageStudentAccount && in_array($student['status'], ['admitted', 'active'], true)): ?>
+        <p>Create a login using the Student ID as username. The date of birth is used only as the temporary first-login password.</p>
+        <form method="post" action="<?php echo e(route_url('/admin/students/create-account')); ?>">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="student_id" value="<?php echo e((string) $studentId); ?>">
+            <button class="btn btn-outline-primary" type="submit">Create Student Portal account</button>
+        </form>
+    <?php else: ?>
+        <p class="text-muted mb-0">A Student Portal account has not been created. Only admitted or active student records are eligible.</p>
+    <?php endif; ?>
+    <?php if ($studentAuthSchemaReady && is_array($studentAccount) && $canManageStudentAccount): ?>
+        <form method="post" action="<?php echo e(route_url('/admin/students/set-account-status')); ?>" class="d-flex flex-wrap gap-2 mt-3">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="student_id" value="<?php echo e((string) $studentId); ?>">
+            <label class="visually-hidden" for="student-account-status">Student Portal account status</label>
+            <select class="form-select" id="student-account-status" name="status" required>
+                <option value="">Change account status</option>
+                <?php foreach (['active' => 'Active', 'inactive' => 'Inactive', 'disabled' => 'Disabled'] as $value => $label): ?>
+                    <option value="<?php echo e($value); ?>"><?php echo e($label); ?></option>
+                <?php endforeach; ?>
+            </select>
+            <button class="btn btn-outline-secondary" type="submit">Update account status</button>
+        </form>
+    <?php endif; ?>
 </section>
 
 <section class="students-detail-panel students-related-panel" aria-labelledby="student-parents-title">

@@ -81,7 +81,13 @@ render_app_page_start(
             <?php foreach ($children as $child): ?>
                 <article class="parent-child-card">
                     <div class="parent-child-card-heading">
-                        <span class="parent-child-avatar" aria-hidden="true"><?php echo e(parent_portal_initials((string) $child['full_name'])); ?></span>
+                        <span class="parent-child-avatar">
+                            <?php if (!empty($child['photo_path']) && $child['can_view_academics']): ?>
+                                <img src="<?php echo e(route_url('/parent/student-photo') . '?id=' . (int) $child['id']); ?>" alt="">
+                            <?php else: ?>
+                                <span aria-hidden="true"><?php echo e(parent_portal_initials((string) $child['full_name'])); ?></span>
+                            <?php endif; ?>
+                        </span>
                         <div class="parent-child-identity">
                             <h3><?php echo e($child['full_name']); ?></h3>
                             <span class="parent-child-code">Admission no. <?php echo e($child['student_code']); ?></span>
@@ -99,6 +105,17 @@ render_app_page_start(
                             <span>Outstanding fees</span>
                             <strong>₹<?php echo e(number_format((float) $child['outstanding_amount'], 2)); ?></strong>
                         </div>
+                    <?php endif; ?>
+                    <?php if ($child['can_view_academics']): ?>
+                        <form class="parent-child-photo-form" method="post" action="<?php echo e(route_url('/parent/student-photo') . '?id=' . (int) $child['id']); ?>" enctype="multipart/form-data">
+                            <?php echo csrf_field(); ?>
+                            <label for="student-photo-<?php echo e((string) $child['id']); ?>">Student photo</label>
+                            <div class="parent-child-photo-controls">
+                                <input class="form-control form-control-sm" id="student-photo-<?php echo e((string) $child['id']); ?>" type="file" name="photo" accept="image/jpeg,image/png" required>
+                                <button class="btn btn-outline-primary btn-sm" type="submit">Upload</button>
+                            </div>
+                            <small>JPEG or PNG · up to 5 MB</small>
+                        </form>
                     <?php endif; ?>
                     <div class="parent-child-card-footer">
                         <?php if ($child['can_view_academics']): ?>

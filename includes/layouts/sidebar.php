@@ -23,7 +23,7 @@ function render_sidebar_nav(string $context = 'admin'): void
             ['Teacher assignments & periods', '/admin/academics/timetable-setup', 'bi-person-workspace', 'academic_years.view', 'Academics', 'academics.manage'],
             ['My timetable', '/admin/academics/teacher-timetable', 'bi-calendar2-week', 'attendance.view', 'Academics', 'academics.manage'],
             ['Examinations', '/admin/academics/examinations', 'bi-journal-check', 'examinations.view', 'Academics', 'academics.manage'],
-            ['Holidays', '/admin/academics/holidays', 'bi-calendar2-minus', 'academic_years.view', 'Academics', 'academics.manage'],
+            ['Academic calendar', '/admin/academics/calendar', 'bi-calendar2-week', 'academic_years.view', 'Academics', 'academics.manage'],
             ['Fee structures', '/admin/fees/structures', 'bi-cash-stack', 'fee_structures.view', 'Finance', 'fees.view'],
             ['Fee categories', '/admin/fees/categories', 'bi-tags', 'fee_structures.view', 'Finance', 'fees.manage'],
             ['Discounts & waivers', '/admin/fees/discounts', 'bi-percent', 'student_fees.view', 'Finance', 'fees.view'],
@@ -51,6 +51,7 @@ function render_sidebar_nav(string $context = 'admin'): void
             ['Payments', '/parent/payments/index', 'bi-credit-card'],
             ['Receipts', '/parent/receipts/index', 'bi-receipt'],
             ['Examination results', '/parent/academics/examinations', 'bi-journal-check'],
+            ['Academic calendar', '/parent/academics/calendar', 'bi-calendar2-week'],
             ['Timetable', '/parent/academics/timetable', 'bi-calendar-week'],
             ['Attendance', '/parent/attendance', 'bi-calendar-check'],
             ['Announcements', '/parent/announcements', 'bi-megaphone'],
@@ -59,8 +60,51 @@ function render_sidebar_nav(string $context = 'admin'): void
             ['Account', '/parent/account', 'bi-shield-lock'],
             ['Help & contact', '/parent/help', 'bi-question-circle'],
         ],
+        'student' => [
+            ['Overview', '/student/dashboard', 'bi-grid-1x2', 'student.dashboard.view', 'Workspace'],
+            ['My profile', '/student/profile', 'bi-person-vcard', 'student.profile.view', 'Workspace'],
+            ['My subjects', '/student/subjects', 'bi-journal-bookmark', 'student.profile.view', 'Academics'],
+            ['Timetable', '/student/timetable', 'bi-calendar-week', 'student.profile.view', 'Academics'],
+            ['Attendance', '/student/attendance', 'bi-calendar-check', 'student.profile.view', 'Academics'],
+            ['Examinations & results', '/student/examinations', 'bi-journal-check', 'student.profile.view', 'Academics'],
+            ['Academic calendar', '/student/calendar', 'bi-calendar2-week', 'student.profile.view', 'Academics'],
+            ['Fee status & receipts', '/student/fees', 'bi-cash-stack', 'student.profile.view', 'My account'],
+            ['Announcements', '/student/announcements', 'bi-megaphone', 'student.profile.view', 'Communication'],
+            ['Notifications', '/student/notifications', 'bi-bell', 'student.profile.view', 'Communication'],
+            ['Student ID card', '/student/id-card', 'bi-person-badge', 'student.profile.view', 'My account'],
+            ['Change password', '/student/change-password', 'bi-shield-lock', 'student.password.change', 'Security'],
+            ['Recovery email', '/student/verify-email', 'bi-envelope-check', 'student.profile.view', 'Security'],
+        ],
     ];
     $items = $menus[$context] ?? $menus['admin'];
+    if ($context === 'student') {
+        require_once __DIR__ . '/../../services/academic-management-service.php';
+        $student = current_user();
+        $academicConfigured = false;
+        if ($student !== null) {
+            $studentDb = db_connect();
+            if (academic_management_schema_ready($studentDb)) {
+                $configuration = academic_management_configuration(
+                    $studentDb,
+                    (int) $student['institution_id']
+                );
+                $academicConfigured = is_string($configuration['academic_model'])
+                    && $configuration['academic_configuration_status'] === 'configured';
+            }
+        }
+        if (!$academicConfigured) {
+            $unavailableAcademicPaths = [
+                '/student/subjects',
+                '/student/timetable',
+                '/student/attendance',
+                '/student/examinations',
+            ];
+            $items = array_values(array_filter(
+                $items,
+                static fn(array $item): bool => !in_array($item[1], $unavailableAcademicPaths, true)
+            ));
+        }
+    }
     $currentUser = current_user();
     $isPlatformAdmin = current_platform_admin() !== null;
     if ($context === 'admin' && $isPlatformAdmin) {

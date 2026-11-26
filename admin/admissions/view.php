@@ -100,9 +100,15 @@ if (!$schemaReady) {
                     );
                     $notificationFailed = $approvalNotificationResult === false
                         || $registrationNotificationResult === false;
-                    set_flash($notificationFailed ? 'warning' : 'success', $notificationFailed
+                    $accountResult = $conversion['student_account'] ?? [];
+                    $accountReason = $accountResult['reason'] ?? null;
+                    $accountIssue = ($accountResult['status'] ?? null) === 'failed'
+                        || in_array($accountReason, ['migration_required', 'missing_or_invalid_date_of_birth'], true);
+                    $noticeType = $notificationFailed || $accountIssue ? 'warning' : 'success';
+                    $notice = $notificationFailed
                         ? 'Student enrolled successfully with ID ' . $conversion['student_code'] . ', but one or more email notifications could not be delivered.'
-                        : 'Student enrolled successfully. Student ID: ' . $conversion['student_code'] . '.');
+                        : 'Student enrolled successfully. Student ID: ' . $conversion['student_code'] . '.';
+                    set_flash($noticeType, $notice . ' ' . student_auth_account_notice($accountResult));
                     safe_redirect('/admin/admissions/view?id=' . $admissionId, 303);
                 }
             }
@@ -154,9 +160,15 @@ if (!$schemaReady) {
                 $admissionId,
                 'student_registered'
             );
-            set_flash($notificationResult === false ? 'warning' : 'success', $notificationResult === false
+            $accountResult = $conversion['student_account'] ?? [];
+            $accountReason = $accountResult['reason'] ?? null;
+            $accountIssue = ($accountResult['status'] ?? null) === 'failed'
+                || in_array($accountReason, ['migration_required', 'missing_or_invalid_date_of_birth'], true);
+            $noticeType = $notificationResult === false || $accountIssue ? 'warning' : 'success';
+            $notice = $notificationResult === false
                 ? 'Student registered with ID ' . $conversion['student_code'] . ', but its email notification could not be delivered.'
-                : 'Student registered successfully. Student ID: ' . $conversion['student_code'] . '.');
+                : 'Student registered successfully. Student ID: ' . $conversion['student_code'] . '.';
+            set_flash($noticeType, $notice . ' ' . student_auth_account_notice($accountResult));
             safe_redirect('/admin/admissions/view?id=' . $admissionId, 303);
         }
         throw new InvalidArgumentException('Choose a supported admission action.');

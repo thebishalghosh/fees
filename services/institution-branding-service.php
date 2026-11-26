@@ -276,7 +276,7 @@ function institution_branding_get(mysqli $db, int $institutionId): ?array
 
 function institution_branding_get_for_current_user(?mysqli $db = null): ?array
 {
-    $institutionId = authenticated_institution_id(['super_admin', 'admin', 'staff', 'parent']);
+    $institutionId = authenticated_institution_id(['super_admin', 'admin', 'staff', 'parent', 'student']);
     if ($institutionId === null) {
         return null;
     }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/academic-management-service.php';
 require_once __DIR__ . '/student-management-service.php';
+require_once __DIR__ . '/student-auth-service.php';
 require_once __DIR__ . '/otp-service.php';
 
 function admission_conversion_schema_ready(mysqli $db): bool
@@ -840,6 +841,13 @@ function admission_conversion_convert(
             }
             $studentCode = (string) $student['student_code'];
         }
+        $studentAccount = student_auth_create_account_in_transaction(
+            $db,
+            $institutionId,
+            $studentId,
+            $actorUserId > 0 ? $actorUserId : null,
+            $actorType
+        );
         if ($admissionNumber === null) {
             $admissionNumber = $studentCode;
         }
@@ -1039,6 +1047,7 @@ function admission_conversion_convert(
             'student_code' => $studentCode,
             'student_enrolment_id' => $enrolmentId,
             'placement_id' => $placementId,
+            'student_account' => $studentAccount,
         ];
     } catch (mysqli_sql_exception $exception) {
         $db->rollback();

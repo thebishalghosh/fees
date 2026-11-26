@@ -142,7 +142,18 @@ render_app_page_start(
                             : 'inactive';
                     ?>
                         <tr>
-                            <td><div class="students-identity"><span class="students-avatar" aria-hidden="true"><?php echo e($initials); ?></span><span class="students-name"><?php echo e($student['full_name']); ?></span></div></td>
+                            <td>
+                                <div class="students-identity">
+                                    <span class="students-avatar" aria-hidden="true">
+                                        <?php if (!empty($student['photo_path'])): ?>
+                                            <img src="<?php echo e(route_url('/admin/students/photo') . '?id=' . $student['id']); ?>" alt="" loading="lazy" decoding="async">
+                                        <?php else: ?>
+                                            <?php echo e($initials); ?>
+                                        <?php endif; ?>
+                                    </span>
+                                    <span class="students-name"><?php echo e($student['full_name']); ?></span>
+                                </div>
+                            </td>
                             <td><span class="students-code"><?php echo e($student['student_code']); ?></span></td>
                             <td>
                                 <div class="students-placement">

@@ -65,7 +65,7 @@ function render_app_page_start(
             </div>
             <div class="page-heading">
                 <div>
-                    <span class="eyebrow"><?php echo e(ucfirst($context)); ?> workspace</span>
+                    <span class="eyebrow"><?php echo e($context === 'student' ? 'Student Portal' : ucfirst($context) . ' workspace'); ?></span>
                     <h1><?php echo e($title); ?></h1>
                     <p><?php echo e($subtitle); ?></p>
                 </div>

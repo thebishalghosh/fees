@@ -245,8 +245,8 @@ try {
     $admissionId = $insertId(
         'INSERT INTO admissions
             (institution_id, parent_id, applicant_name, applicant_mobile, relationship_to_student,
-             student_name, status, submission_notes)
-         VALUES (?, ?, \'Applicant One\', ?, \'guardian\', \'Student One\', \'submitted\', \'Intake notes\')',
+             student_name, date_of_birth, status, submission_notes)
+         VALUES (?, ?, \'Applicant One\', ?, \'guardian\', \'Student One\', \'2008-08-15\', \'submitted\', \'Intake notes\')',
         'iis',
         $institutionA,
         $parentIds[0],
@@ -280,8 +280,26 @@ try {
     $check(
         $fetchValue('SELECT status FROM admissions WHERE institution_id = ? AND id = ?', 'ii', $institutionA, $admissionId) === 'enrolled'
             && (int) $fetchValue('SELECT COUNT(*) FROM student_enrolments WHERE institution_id = ? AND id = ?', 'ii', $institutionA, $converted['student_enrolment_id']) === 1
-            && (int) $fetchValue('SELECT COUNT(*) FROM parent_student_relationships WHERE institution_id = ? AND student_id = ? AND parent_id = ? AND status = \'active\'', 'iii', $institutionA, $converted['student_id'], $parentIds[0]) === 1,
-        'Create a student, enrolment, placement, and parent link in one conversion'
+            && (int) $fetchValue('SELECT COUNT(*) FROM parent_student_relationships WHERE institution_id = ? AND student_id = ? AND parent_id = ? AND status = \'active\'', 'iii', $institutionA, $converted['student_id'], $parentIds[0]) === 1
+            && (int) $fetchValue(
+                'SELECT COUNT(*)
+                   FROM users u
+                   JOIN students s
+                     ON s.institution_id = u.institution_id AND s.id = u.student_id
+                   JOIN roles r ON r.id = u.role_id
+                  WHERE u.institution_id = ? AND u.student_id = ?
+                    AND u.user_type = \'student\' AND u.username = ?
+                    AND u.status = \'active\' AND u.must_change_password = 1
+                    AND u.password_hash IS NOT NULL
+                    AND s.date_of_birth = \'2008-08-15\'
+                    AND r.is_system = 1 AND r.institution_id IS NULL
+                    AND BINARY r.name = BINARY \'student\'',
+                'iis',
+                $institutionA,
+                $converted['student_id'],
+                'STU-' . $suffix
+            ) === 1,
+        'Create a student login, enrolment, placement, and parent link in one conversion'
     );
     $autoAdmissionId = $insertId(
         'INSERT INTO admissions

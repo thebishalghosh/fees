@@ -79,7 +79,7 @@ function app_config(): array
             'otp_request_window_seconds' => 900,
             'otp_verify_limit' => 20,
             'otp_verify_window_seconds' => 900,
-            'session_idle_timeout_seconds' => $isLocalDevelopment ? 0 : 1800,
+            'session_idle_timeout_seconds' => 0,
             'session_absolute_timeout_seconds' => 28800,
         ],
         'mail' => [

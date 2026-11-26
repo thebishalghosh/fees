@@ -139,6 +139,9 @@ $loginFlash = $isOtpVerification
                         </a>
                     <?php else: ?>
                         <small class="text-secondary">Need help? Contact your institution.</small>
+                        <a class="login-modal-platform-link" href="<?php echo e(route_url('/?student_login=1')); ?>">
+                            Student Portal sign in
+                        </a>
                         <a class="login-modal-platform-link" href="<?php echo e(route_url('/platform-admin/login')); ?>">
                             Platform administrator sign in
                         </a>

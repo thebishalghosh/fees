@@ -29,7 +29,7 @@ function current_user(): ?array
         || (int) $user['id'] < 1
         || filter_var($user['institution_id'], FILTER_VALIDATE_INT) === false
         || (int) $user['institution_id'] < 1
-        || !in_array($user['user_type'], ['super_admin', 'admin', 'staff', 'parent'], true)
+        || !in_array($user['user_type'], ['super_admin', 'admin', 'staff', 'parent', 'student'], true)
         || $user['status'] !== 'active'
         || (isset($user['role_is_system']) && !is_bool($user['role_is_system']))
         || !is_array($user['permissions'] ?? null)) {
@@ -64,7 +64,7 @@ function authenticated_institution_id(array $allowedUserTypes): ?int
 
     foreach ($allowedUserTypes as $userType) {
         if (!is_string($userType)
-            || !in_array($userType, ['super_admin', 'admin', 'staff', 'parent'], true)) {
+            || !in_array($userType, ['super_admin', 'admin', 'staff', 'parent', 'student'], true)) {
             throw new InvalidArgumentException('The requested institution account type is not recognized.');
         }
     }
@@ -104,8 +104,13 @@ function authenticated_dashboard_route(): string
         throw new RuntimeException('An authenticated user is required to select a dashboard.');
     }
 
+    if ($user['user_type'] === 'student' && ($user['must_change_password'] ?? false)) {
+        return '/student/change-password';
+    }
+
     return match ($user['user_type']) {
         'parent' => '/parent/dashboard',
+        'student' => '/student/dashboard',
         'super_admin', 'admin', 'staff' => '/admin/dashboard',
         default => throw new RuntimeException('The authenticated user role is unsupported.'),
     };
@@ -139,25 +144,41 @@ function revalidate_authenticated_session(): bool
     $sessionIdentifier = $authSession['identifier'];
     $sessionTokenHash = $authSession['token_hash'];
     $idleTimeout = (int) $settings['session_idle_timeout_seconds'];
+    $studentSession = ($user['user_type'] ?? null) === 'student';
 
     $db = db_connect();
-    $statement = $db->prepare(
-        'SELECT u.id, u.institution_id, u.role_id, u.user_type, u.full_name, u.status,
-                r.name AS role_name, r.is_system AS role_is_system,
-                r.institution_id AS role_institution_id, r.is_active AS role_is_active,
-                i.status AS institution_status,
-                us.id AS session_record_id,
-                TIMESTAMPDIFF(SECOND, us.last_activity_at, CURRENT_TIMESTAMP) AS idle_seconds
-         FROM user_sessions us
-         JOIN users u ON u.id = us.user_id AND u.institution_id = us.institution_id
-         JOIN roles r ON r.id = u.role_id
-         JOIN institutions i ON i.id = u.institution_id
-         LEFT JOIN parents p ON p.institution_id = u.institution_id AND p.user_id = u.id
-         WHERE us.session_identifier = ? AND us.session_token_hash = ?
-           AND us.user_id = ? AND us.institution_id = ?
-           AND us.revoked_at IS NULL AND us.expires_at > CURRENT_TIMESTAMP
-           AND (u.user_type <> \'parent\' OR p.status = \'active\')
-         LIMIT 1'
+    $statement = $db->prepare($studentSession
+        ? 'SELECT u.id, u.institution_id, u.role_id, u.student_id, u.must_change_password,
+                  u.user_type, u.full_name, u.status,
+                  r.name AS role_name, r.is_system AS role_is_system,
+                  r.institution_id AS role_institution_id, r.is_active AS role_is_active,
+                  i.status AS institution_status, s.id AS student_record_id,
+                  s.status AS student_status, us.id AS session_record_id,
+                  TIMESTAMPDIFF(SECOND, us.last_activity_at, CURRENT_TIMESTAMP) AS idle_seconds
+           FROM user_sessions us
+           JOIN users u ON u.id = us.user_id AND u.institution_id = us.institution_id
+           JOIN roles r ON r.id = u.role_id
+           JOIN institutions i ON i.id = u.institution_id
+           JOIN students s ON s.institution_id = u.institution_id AND s.id = u.student_id
+           WHERE us.session_identifier = ? AND us.session_token_hash = ?
+             AND us.user_id = ? AND us.institution_id = ?
+             AND us.revoked_at IS NULL AND us.expires_at > CURRENT_TIMESTAMP
+           LIMIT 1'
+        : 'SELECT u.id, u.institution_id, u.role_id, u.user_type, u.full_name, u.status,
+                  r.name AS role_name, r.is_system AS role_is_system,
+                  r.institution_id AS role_institution_id, r.is_active AS role_is_active,
+                  i.status AS institution_status, us.id AS session_record_id,
+                  TIMESTAMPDIFF(SECOND, us.last_activity_at, CURRENT_TIMESTAMP) AS idle_seconds
+           FROM user_sessions us
+           JOIN users u ON u.id = us.user_id AND u.institution_id = us.institution_id
+           JOIN roles r ON r.id = u.role_id
+           JOIN institutions i ON i.id = u.institution_id
+           LEFT JOIN parents p ON p.institution_id = u.institution_id AND p.user_id = u.id
+           WHERE us.session_identifier = ? AND us.session_token_hash = ?
+             AND us.user_id = ? AND us.institution_id = ?
+             AND us.revoked_at IS NULL AND us.expires_at > CURRENT_TIMESTAMP
+             AND (u.user_type <> \'parent\' OR p.status = \'active\')
+           LIMIT 1'
     );
     $statement->bind_param('ssii', $sessionIdentifier, $sessionTokenHash, $userId, $institutionId);
     $statement->execute();
@@ -176,7 +197,12 @@ function revalidate_authenticated_session(): bool
             (int) $record['institution_id'],
             (int) $record['role_is_active'] === 1
         )
-        || !in_array($record['user_type'], ['super_admin', 'admin', 'staff', 'parent'], true)
+        || !in_array($record['user_type'], ['super_admin', 'admin', 'staff', 'parent', 'student'], true)
+        || (($record['user_type'] === 'student') !== $studentSession)
+        || ($record['user_type'] === 'student'
+            && ($record['student_record_id'] === null
+                || (int) $record['student_id'] !== (int) $record['student_record_id']
+                || !in_array($record['student_status'], ['admitted', 'active'], true)))
         || ($idleTimeout > 0 && (int) $record['idle_seconds'] > $idleTimeout)) {
         return false;
     }
@@ -211,10 +237,12 @@ function revalidate_authenticated_session(): bool
         'id' => $userId,
         'institution_id' => $institutionId,
         'role_id' => $roleId,
+        'student_id' => $studentSession ? (int) $record['student_id'] : null,
         'user_type' => (string) $record['user_type'],
         'role_is_system' => (int) $record['role_is_system'] === 1,
         'full_name' => (string) $record['full_name'],
         'status' => 'active',
+        'must_change_password' => $studentSession && (int) $record['must_change_password'] === 1,
         'permissions' => $permissions,
     ];
 
@@ -235,6 +263,9 @@ function authenticated_role_is_valid(
     if ($userType === 'staff') {
         return ($roleIsSystem && $roleName === 'staff' && $roleInstitutionId === null)
             || (!$roleIsSystem && $roleInstitutionId === $userInstitutionId);
+    }
+    if ($userType === 'student') {
+        return $roleIsSystem && $roleName === 'student' && $roleInstitutionId === null;
     }
 
     return in_array($userType, ['super_admin', 'admin', 'parent'], true)
@@ -269,6 +300,7 @@ function require_login(): void
     }
 
     $valid = false;
+    $studentSession = ($_SESSION['user']['user_type'] ?? null) === 'student';
     try {
         $valid = revalidate_authenticated_session();
     } catch (Throwable $exception) {
@@ -282,7 +314,16 @@ function require_login(): void
         clear_app_session();
         start_app_session();
         set_flash('warning', 'Your session has expired. Please sign in again.');
-        safe_redirect('/login');
+        safe_redirect($studentSession ? '/login/student' : '/login');
+    }
+
+    $user = current_user();
+    if ($user !== null && $user['user_type'] === 'student'
+        && ($user['must_change_password'] ?? false)) {
+        $scriptPath = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+        if (!str_ends_with($scriptPath, '/student/change-password.php')) {
+            safe_redirect('/student/change-password', 303);
+        }
     }
 }
 
@@ -371,7 +412,17 @@ function user_can_access_student(int $studentId, ?string $scope = null): bool
     $userId = (int) $user['id'];
     $institutionId = (int) $user['institution_id'];
     $db = db_connect();
-    if ($user['user_type'] !== 'parent') {
+    if ($user['user_type'] === 'student') {
+        $statement = $db->prepare(
+            'SELECT 1
+             FROM users u
+             JOIN students s ON s.institution_id = u.institution_id AND s.id = u.student_id
+             WHERE u.id = ? AND u.institution_id = ? AND u.user_type = \'student\'
+               AND u.status = \'active\' AND s.id = ? AND s.status IN (\'admitted\', \'active\')
+             LIMIT 1'
+        );
+        $statement->bind_param('iii', $userId, $institutionId, $studentId);
+    } elseif ($user['user_type'] !== 'parent') {
         $statement = $db->prepare(
             'SELECT 1 FROM students WHERE id = ? AND institution_id = ? LIMIT 1'
         );
@@ -419,7 +470,7 @@ function require_user_types(array $allowedTypes): void
 {
     require_login();
     $user = current_user();
-    $validTypes = ['super_admin', 'admin', 'staff', 'parent'];
+    $validTypes = ['super_admin', 'admin', 'staff', 'parent', 'student'];
     foreach ($allowedTypes as $type) {
         if (!is_string($type) || !in_array($type, $validTypes, true)) {
             throw new InvalidArgumentException('The requested role is not recognized.');
@@ -446,6 +497,39 @@ function require_placeholder_route_access(): void
     }
     $scriptPath = '/' . ltrim($scriptPath, '/');
 
+    if (str_starts_with($scriptPath, '/student/')) {
+        require_login();
+        $user = current_user();
+        if ($user === null || $user['user_type'] !== 'student') {
+            http_response_code(403);
+            exit('Forbidden.');
+        }
+        $permission = match ($scriptPath) {
+            '/student/dashboard.php' => 'student.dashboard.view',
+            '/student/change-password.php' => 'student.password.change',
+            '/student/profile.php',
+            '/student/subjects.php',
+            '/student/timetable.php',
+            '/student/attendance.php',
+            '/student/calendar.php',
+            '/student/examinations.php',
+            '/student/fees.php',
+            '/student/announcements.php',
+            '/student/notifications.php',
+            '/student/id-card.php',
+            '/student/receipts/download.php' => 'student.profile.view',
+            '/student/verify-email.php' => 'student.profile.view',
+            '/student/photo.php' => 'student.profile.view',
+            '/student/institution-logo.php' => 'student.profile.view',
+            default => null,
+        };
+        if ($permission === null || !user_has_permission($permission)) {
+            http_response_code(403);
+            exit('Forbidden.');
+        }
+        return;
+    }
+
     if (str_starts_with($scriptPath, '/parent/')) {
         require_login();
         $user = current_user();
@@ -460,6 +544,15 @@ function require_placeholder_route_access(): void
             $permission = 'students.view';
         } elseif ($scriptPath === '/parent/institution-logo.php') {
             $permission = 'dashboard.view';
+        } elseif ($scriptPath === '/parent/student-photo.php') {
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+                if (!user_has_permission('students.view') && !user_has_permission('dashboard.view')) {
+                    http_response_code(403);
+                    exit('Forbidden.');
+                }
+                return;
+            }
+            $permission = 'students.view';
         } elseif ($scriptPath === '/parent/admissions/download-pdf.php') {
             $permission = 'students.view';
         } elseif (str_starts_with($scriptPath, '/parent/fees/')) {
@@ -598,9 +691,13 @@ function require_placeholder_route_access(): void
         http_response_code(403);
         exit('Forbidden.');
     }
+    $studentPhotoEditorRead = $relativePath === 'students/photo.php'
+        && in_array(strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')), ['GET', 'HEAD'], true)
+        && user_has_compatible_permission('students.edit', 'students.manage');
     $superAdminClassRoute = $user['user_type'] === 'super_admin'
         && in_array($relativePath, ['academics/classes.php', 'academics/create-class.php'], true);
     if (!$superAdminClassRoute
+        && !$studentPhotoEditorRead
         && !user_has_compatible_permission($permission, $legacyPermission ?? $permission)) {
         http_response_code(403);
         exit('Forbidden.');
@@ -629,6 +726,9 @@ function admin_route_permissions(string $relativePath, string $section, string $
             'export' => ['payments.export', 'payments.view'],
             default => ['payments.view', 'payments.view'],
         };
+    }
+    if ($section === 'students' && in_array($action, ['create-account', 'set-account-status'], true)) {
+        return ['students.edit', 'students.manage'];
     }
     if ($section === 'reports') {
         $financial = in_array($action, ['collections', 'outstanding-fees', 'export'], true);
@@ -703,6 +803,33 @@ function admin_route_permissions(string $relativePath, string $section, string $
         }
     }
     if ($section === 'academics') {
+        if (in_array($action, ['calendar', 'holidays'], true)) {
+            if ($method === 'POST') {
+                if (($_POST['action'] ?? null) === 'save_holiday') {
+                    $holidayId = filter_var($_POST['holiday_id'] ?? 0, FILTER_VALIDATE_INT);
+                    return $holidayId !== false && $holidayId > 0
+                        ? ['academic_years.edit', 'academics.manage']
+                        : ['academic_years.create', 'academics.manage'];
+                }
+                if (($_POST['action'] ?? null) === 'save_event') {
+                    $eventId = filter_var($_POST['event_id'] ?? 0, FILTER_VALIDATE_INT);
+                    return $eventId !== false && $eventId > 0
+                        ? ['academic_years.edit', 'academics.manage']
+                        : ['academic_years.create', 'academics.manage'];
+                }
+                return match ($_POST['action'] ?? null) {
+                    'delete_holiday', 'delete_event' => ['academic_years.delete', 'academics.manage'],
+                    default => ['academic_years.edit', 'academics.manage'],
+                };
+            }
+            if (isset($_GET['edit_holiday']) || isset($_GET['edit_event'])) {
+                return ['academic_years.edit', 'academics.manage'];
+            }
+            if (isset($_GET['form'])) {
+                return ['academic_years.create', 'academics.manage'];
+            }
+            return ['academic_years.view', 'academics.manage'];
+        }
         if ($action === 'attendance-reports') {
             if ($method === 'GET' && ($_GET['export'] ?? null) === 'csv') {
                 return ['attendance.export', 'academics.manage'];

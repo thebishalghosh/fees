@@ -107,13 +107,19 @@ INSERT IGNORE INTO permissions (permission_key, description) VALUES
     ('institution_settings.view', 'View institution settings'),
     ('institution_settings.manage', 'Manage institution settings'),
     ('general_reports.view', 'View general reports'),
-    ('general_reports.export', 'Export general reports');
+    ('general_reports.export', 'Export general reports'),
+    ('student.dashboard.view', 'View the student portal dashboard'),
+    ('student.profile.view', 'View the signed-in student profile'),
+    ('student.password.change', 'Change the signed-in student password');
 
 INSERT IGNORE INTO roles (id, name, description, is_system) VALUES
     (1, 'super_admin', 'Full system administrator', 1),
     (2, 'admin', 'Institution administrator', 1),
     (3, 'staff', 'Institution staff user', 1),
     (4, 'parent', 'Parent / guardian account', 1);
+
+INSERT IGNORE INTO roles (name, description, is_system, institution_id)
+VALUES ('student', 'Student portal account', 1, NULL);
 
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
@@ -226,3 +232,13 @@ JOIN permissions p ON p.permission_key IN (
     'general_reports.view'
 )
 WHERE r.is_system = 1 AND r.name = 'staff';
+
+INSERT IGNORE INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM roles r
+JOIN permissions p ON p.permission_key IN (
+    'student.dashboard.view',
+    'student.profile.view',
+    'student.password.change'
+)
+WHERE r.is_system = 1 AND r.name = 'student';

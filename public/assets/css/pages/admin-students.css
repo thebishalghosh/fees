@@ -180,6 +180,7 @@
 .students-identity { display: flex; min-width: 145px; align-items: center; gap: .55rem; }
 .students-avatar { display: inline-grid; width: 2rem; height: 2rem; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #edf3ff; color: #315f9e; font-size: .67rem; font-weight: 750; }
 .students-avatar-large { width: 3.25rem; height: 3.25rem; font-size: 1rem; }
+.students-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .students-name { color: #273750; font-weight: 650; }
 .students-code { color: #3b5c8d; font-size: .72rem; font-weight: 700; }
 .students-placement { display: grid; gap: .16rem; min-width: 130px; color: #394b67; font-weight: 600; }
@@ -228,11 +229,32 @@
 .students-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; padding-top: .2rem; }
 .students-secondary-button { display: inline-flex; min-height: 39px; align-items: center; justify-content: center; padding: .48rem .8rem; border: 1px solid #dfe6ef; border-radius: 8px; background: #fff; color: #52617a; font-size: .76rem; font-weight: 650; text-decoration: none; }
 
+.students-photo-panel {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    align-items: center;
+    gap: .85rem 1rem;
+    margin-bottom: 1rem;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: #fff;
+    box-shadow: 0 5px 18px rgb(22 48 86 / 4%);
+}
+.students-photo-content { min-width: 0; }
+.students-photo-copy h2 { margin: 0; color: var(--cobalt-900); font-size: .95rem; font-weight: 700; }
+.students-photo-copy p { margin: .2rem 0 0; color: var(--muted); font-size: .73rem; }
+.students-photo-edit-form { display: flex; align-items: flex-end; gap: .7rem; margin-top: .7rem; }
+.students-photo-edit-field { display: grid; min-width: 0; flex: 1 1 auto; gap: .3rem; color: #52617a; font-size: .72rem; font-weight: 650; }
+.students-photo-edit-field .form-control { min-width: 0; }
+.students-photo-edit-field small { color: #7b899d; font-size: .66rem; font-weight: 450; }
+.students-photo-edit-form .students-primary-button { flex: 0 0 auto; gap: .35rem; white-space: nowrap; }
+
 .students-detail-panel { padding: 1.1rem 1.2rem; }
 .students-detail-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .students-detail-identity { display: flex; min-width: 0; align-items: center; gap: .9rem; }
 .students-detail-identity h2 { margin: .17rem 0 .4rem; color: var(--cobalt-900); font-size: 1.25rem; font-weight: 700; }
-.students-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.students-detail-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .45rem; }
 .students-detail-actions form { margin: 0; }
 .students-detail-actions .students-primary-button,
 .students-detail-actions .students-secondary-button { min-height: 36px; font-size: .72rem; }
@@ -286,4 +308,8 @@
     .students-detail-actions { width: 100%; }
     .students-detail-actions > * { flex: 1 1 auto; }
     .students-fee-metrics { grid-template-columns: 1fr; }
+    .students-photo-panel { grid-template-columns: 2.75rem minmax(0, 1fr); gap: .75rem; padding: .85rem; }
+    .students-photo-panel .students-avatar-large { width: 2.75rem; height: 2.75rem; }
+    .students-photo-edit-form { align-items: stretch; flex-direction: column; }
+    .students-photo-edit-form .students-primary-button { width: 100%; }
 }

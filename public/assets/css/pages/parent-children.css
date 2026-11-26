@@ -156,6 +156,51 @@
     font-weight: 750;
 }
 
+.parent-child-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+}
+
+.parent-child-photo-form {
+    margin-top: .8rem;
+    padding: .7rem;
+    border: 1px solid #e8edf4;
+    border-radius: 10px;
+    background: #f9fbfd;
+}
+
+.parent-child-photo-form > label {
+    display: block;
+    margin-bottom: .35rem;
+    color: #526783;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+.parent-child-photo-controls {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+}
+
+.parent-child-photo-controls .form-control {
+    min-width: 0;
+    font-size: .7rem;
+}
+
+.parent-child-photo-controls .btn {
+    flex: 0 0 auto;
+}
+
+.parent-child-photo-form small {
+    display: block;
+    margin-top: .25rem;
+    color: #7a8799;
+    font-size: .65rem;
+}
+
 .parent-child-avatar.is-large {
     width: 3.5rem;
     height: 3.5rem;

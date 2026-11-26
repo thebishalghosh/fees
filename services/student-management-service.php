@@ -349,7 +349,7 @@ function student_management_list(
     $queryValues = [...$filterValues, $pageSize, ($page - 1) * $pageSize];
     $queryTypes = $filterTypes . 'ii';
     $statement = $db->prepare(
-        "SELECT s.id, s.student_code, s.full_name, s.admission_date, s.status,
+        "SELECT s.id, s.student_code, s.full_name, s.photo_path, s.admission_date, s.status,
                 c.name AS class_name, co.name AS course_name, b.name AS batch_name,
                 (SELECT GROUP_CONCAT(DISTINCT p.full_name ORDER BY p.full_name SEPARATOR ', ')
                  FROM parent_student_relationships psr
@@ -453,7 +453,7 @@ function student_management_get_student(mysqli $db, int $institutionId, int $stu
            NULL AS previous_school,';
     $statement = $db->prepare(
         'SELECT s.id, s.institution_id, s.academic_year_id, s.course_id, s.class_id,
-                s.batch_id, s.student_code, s.full_name, s.date_of_birth, s.gender,
+                s.batch_id, s.student_code, s.full_name, s.photo_path, s.date_of_birth, s.gender,
                 ' . $extendedProfileColumns . '
                 s.admission_date, s.status, s.created_at, s.updated_at,
                 i.name AS institution_name, i.email AS institution_email,

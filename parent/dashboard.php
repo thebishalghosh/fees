@@ -84,7 +84,13 @@ render_app_page_start(
                 <div class="parent-dashboard-child-list">
                     <?php foreach (array_slice($children, 0, 4) as $child): ?>
                         <article class="parent-dashboard-child-row">
-                            <span class="parent-child-avatar" aria-hidden="true"><?php echo e(parent_portal_initials((string) $child['full_name'])); ?></span>
+                            <span class="parent-child-avatar">
+                                <?php if (!empty($child['photo_path']) && $child['can_view_academics']): ?>
+                                    <img src="<?php echo e(route_url('/parent/student-photo') . '?id=' . (int) $child['id']); ?>" alt="">
+                                <?php else: ?>
+                                    <span aria-hidden="true"><?php echo e(parent_portal_initials((string) $child['full_name'])); ?></span>
+                                <?php endif; ?>
+                            </span>
                             <div class="parent-dashboard-child-info">
                                 <strong><?php echo e($child['full_name']); ?></strong>
                                 <span><?php echo e((string) $child['student_code']); ?> · <?php echo e($child['class_name'] ?? 'Class not assigned'); ?></span>

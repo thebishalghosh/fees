@@ -59,7 +59,13 @@ render_app_page_start(
 <section class="parent-children-panel parent-student-detail" aria-labelledby="student-detail-title">
     <div class="parent-student-detail-heading">
         <div class="parent-student-detail-identity">
-            <span class="parent-child-avatar is-large" aria-hidden="true"><?php echo e(parent_portal_initials((string) $student['full_name'])); ?></span>
+            <span class="parent-child-avatar is-large">
+                <?php if (!empty($student['photo_path'])): ?>
+                    <img src="<?php echo e(route_url('/parent/student-photo') . '?id=' . (int) $student['id']); ?>" alt="">
+                <?php else: ?>
+                    <span aria-hidden="true"><?php echo e(parent_portal_initials((string) $student['full_name'])); ?></span>
+                <?php endif; ?>
+            </span>
             <div>
                 <span class="parent-child-code">Admission no. <?php echo e($student['student_code']); ?></span>
                 <h2 id="student-detail-title"><?php echo e($student['full_name']); ?></h2>

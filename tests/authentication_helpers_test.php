@@ -168,11 +168,10 @@ $appConfigSource = file_get_contents(__DIR__ . '/../config/app.php');
 $check(
     is_string($authSource)
         && is_string($appConfigSource)
-        && str_contains($appConfigSource, '$environment === \'development\'')
-        && str_contains($appConfigSource, "['localhost', '127.0.0.1', '::1']")
-        && str_contains($appConfigSource, "'session_idle_timeout_seconds' => \$isLocalDevelopment ? 0 : 1800")
+        && str_contains($appConfigSource, "'session_idle_timeout_seconds' => 0")
+        && str_contains($appConfigSource, "'session_absolute_timeout_seconds' => 28800")
         && str_contains($authSource, "\$idleTimeout > 0 && (int) \$record['idle_seconds'] > \$idleTimeout"),
-    'Disable idle expiry only for localhost development while retaining non-local and absolute session limits'
+    'Disable idle expiry in all environments while retaining the eight-hour absolute session limit'
 );
 $check(
     is_string($authSource)

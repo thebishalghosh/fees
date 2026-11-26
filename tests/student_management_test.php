@@ -108,6 +108,15 @@ foreach ($routeSources as $source) {
 }
 $check($allSourcesReadable, 'Read student service, route, and audit sources for static safety checks');
 if ($allSourcesReadable) {
+    $check(
+        str_contains($serviceSource, 's.full_name, s.photo_path, s.admission_date'),
+        'Return student photo paths from the institution-scoped directory query'
+    );
+    $check(
+        str_contains($routeSources['index.php'], "route_url('/admin/students/photo')")
+            && str_contains($routeSources['index.php'], 'echo e($initials);'),
+        'Show saved student photos in the directory and retain initials as the fallback'
+    );
     $check(str_contains($serviceSource, 'WHERE institution_id = ? AND student_code = ?'), 'Check duplicate student IDs within the institution');
     $check(str_contains($serviceSource, 'AND course_id = ? AND class_id = ?'), 'Reject batches that do not match the selected course and class');
     $check(str_contains($serviceSource, 'p.institution_id = ? AND p.id IN'), 'Scope parent relationship validation to the institution');
