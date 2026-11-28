@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../includes/page-placeholder.php';
 require_once __DIR__ . '/../../services/student-management-service.php';
 require_once __DIR__ . '/../../services/student-auth-service.php';
+require_once __DIR__ . '/../../services/student-profile-service.php';
 
 require_http_methods(['GET', 'HEAD']);
 require_placeholder_route_access();
@@ -14,6 +15,11 @@ if (!is_int($studentId) || $studentId < 1) {
     exit('Student not found.');
 }
 $db = db_connect();
+$profileAccess = student_profile_access($db, $institutionId, $studentId);
+if ($profileAccess === null) {
+    http_response_code(404);
+    exit('Student not found.');
+}
 $student = student_management_get_student($db, $institutionId, $studentId);
 if ($student === null) {
     http_response_code(404);
@@ -37,7 +43,7 @@ render_app_page_start('Student Details', 'View saved student, academic placement
 <nav aria-label="Breadcrumb">
     <ol class="breadcrumb students-breadcrumb">
         <li class="breadcrumb-item"><a href="<?php echo e(route_url('/admin/dashboard')); ?>">Dashboard</a></li>
-        <li class="breadcrumb-item"><a href="<?php echo e(route_url('/admin/students/index')); ?>">Students</a></li>
+        <?php if (user_has_permission('students.view')): ?><li class="breadcrumb-item"><a href="<?php echo e(route_url('/admin/students/index')); ?>">Students</a></li><?php endif; ?>
         <li class="breadcrumb-item active" aria-current="page"><?php echo e($student['full_name']); ?></li>
     </ol>
 </nav>
@@ -52,7 +58,7 @@ render_app_page_start('Student Details', 'View saved student, academic placement
             ));
             ?>
             <span class="students-avatar students-avatar-large">
-                <?php if (!empty($student['photo_path'])): ?>
+                <?php if (!empty($student['photo_path']) && user_has_permission('students.view')): ?>
                     <img src="<?php echo e(route_url('/admin/students/photo') . '?id=' . $studentId); ?>" alt="">
                 <?php else: ?>
                     <span aria-hidden="true"><?php echo e($initials); ?></span>
@@ -79,45 +85,54 @@ render_app_page_start('Student Details', 'View saved student, academic placement
                 <a class="students-secondary-button" href="<?php echo e(route_url('/admin/students/admission-form') . '?id=' . $studentId); ?>" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>View Registration Form PDF</a>
                 <a class="students-secondary-button" href="<?php echo e(route_url('/admin/students/admission-form') . '?id=' . $studentId . '&download=1'); ?>"><i class="bi bi-download" aria-hidden="true"></i>Download Registration Form PDF</a>
             <?php endif; ?>
-            <a class="students-secondary-button" href="<?php echo e(route_url('/admin/students/index')); ?>">Back to Students</a>
+            <a class="students-secondary-button" href="<?php echo e(route_url(user_has_permission('students.view') ? '/admin/students/index' : '/admin/dashboard')); ?>"><?php echo user_has_permission('students.view') ? 'Back to Students' : 'Back to Dashboard'; ?></a>
         </div>
     </div>
 
     <div class="students-detail-grid">
         <article class="students-detail-card">
-            <h3><i class="bi bi-person-vcard" aria-hidden="true"></i>Personal and admission details</h3>
+            <h3><i class="bi bi-person-vcard" aria-hidden="true"></i><?php echo $profileAccess['can_view_personal'] ? 'Personal and admission details' : 'Student identification'; ?></h3>
             <dl class="students-detail-list">
                 <div><dt>Student ID</dt><dd><?php echo e($student['student_code']); ?></dd></div>
-                <div><dt>Date of birth</dt><dd><?php echo e($student['date_of_birth'] ? date('j M Y', strtotime((string) $student['date_of_birth'])) : 'Not provided'); ?></dd></div>
-                <div><dt>Gender</dt><dd><?php echo e($student['gender'] !== null ? ucwords(str_replace('_', ' ', (string) $student['gender'])) : 'Not specified'); ?></dd></div>
-                <div><dt>Mobile</dt><dd><?php echo e($student['mobile'] ?? 'Not provided'); ?></dd></div>
-                <div><dt>Email</dt><dd><?php echo e($student['email'] ?? 'Not provided'); ?></dd></div>
-                <div><dt>Admission date</dt><dd><?php echo e(date('j M Y', strtotime((string) $student['admission_date']))); ?></dd></div>
-                <div><dt>Previous school</dt><dd><?php echo e($student['previous_school'] ?? 'Not provided'); ?></dd></div>
-                <div><dt>Record created</dt><dd><time datetime="<?php echo e(date('c', strtotime((string) $student['created_at']))); ?>"><?php echo e(date('j M Y, g:i a', strtotime((string) $student['created_at']))); ?></time></dd></div>
+                <?php if ($profileAccess['can_view_personal']): ?>
+                    <div><dt>Date of birth</dt><dd><?php echo e($student['date_of_birth'] ? date('j M Y', strtotime((string) $student['date_of_birth'])) : 'Not provided'); ?></dd></div>
+                    <div><dt>Gender</dt><dd><?php echo e($student['gender'] !== null ? ucwords(str_replace('_', ' ', (string) $student['gender'])) : 'Not specified'); ?></dd></div>
+                    <div><dt>Mobile</dt><dd><?php echo e($student['mobile'] ?? 'Not provided'); ?></dd></div>
+                    <div><dt>Email</dt><dd><?php echo e($student['email'] ?? 'Not provided'); ?></dd></div>
+                    <?php if ($profileAccess['can_view_admission']): ?>
+                        <div><dt>Admission date</dt><dd><?php echo e(date('j M Y', strtotime((string) $student['admission_date']))); ?></dd></div>
+                        <div><dt>Previous school</dt><dd><?php echo e($student['previous_school'] ?? 'Not provided'); ?></dd></div>
+                        <div><dt>Record created</dt><dd><time datetime="<?php echo e(date('c', strtotime((string) $student['created_at']))); ?>"><?php echo e(date('j M Y, g:i a', strtotime((string) $student['created_at']))); ?></time></dd></div>
+                    <?php endif; ?>
+                <?php endif; ?>
             </dl>
         </article>
+        <?php if ($profileAccess['can_view_academics']): ?>
         <article class="students-detail-card">
             <h3><i class="bi bi-mortarboard" aria-hidden="true"></i>Institution and academic placement</h3>
             <dl class="students-detail-list">
-                <div><dt>Institution</dt><dd><?php echo e((string) $student['institution_name']); ?></dd></div>
+                <?php if ($profileAccess['can_view_personal']): ?><div><dt>Institution</dt><dd><?php echo e((string) $student['institution_name']); ?></dd></div><?php endif; ?>
                 <div><dt>Academic year</dt><dd><?php echo e($student['academic_year_name'] ?? 'Not assigned'); ?></dd></div>
                 <div><dt>Course</dt><dd><?php echo e($student['course_name'] ?? 'Not assigned'); ?></dd></div>
                 <div><dt>Class</dt><dd><?php echo e($student['class_name'] ?? 'Not assigned'); ?></dd></div>
                 <div><dt>Batch</dt><dd><?php echo e($student['batch_name'] ?? 'Not assigned'); ?></dd></div>
-                <div><dt>Address</dt><dd><?php echo e(implode(', ', array_filter([
-                    $student['address_line1'],
-                    $student['address_line2'],
-                    $student['city'],
-                    $student['state'],
-                    $student['postal_code'],
-                    $student['country'],
-                ], static fn (?string $value): bool => $value !== null && $value !== '')) ?: 'Not provided'); ?></dd></div>
+                <?php if ($profileAccess['can_view_personal']): ?>
+                    <div><dt>Address</dt><dd><?php echo e(implode(', ', array_filter([
+                        $student['address_line1'],
+                        $student['address_line2'],
+                        $student['city'],
+                        $student['state'],
+                        $student['postal_code'],
+                        $student['country'],
+                    ], static fn (?string $value): bool => $value !== null && $value !== '')) ?: 'Not provided'); ?></dd></div>
+                <?php endif; ?>
             </dl>
         </article>
+        <?php endif; ?>
     </div>
 </section>
 
+<?php if ($canManageStudentAccount): ?>
 <section class="students-detail-panel" aria-labelledby="student-portal-account-title">
     <div class="students-related-heading">
         <div><h2 id="student-portal-account-title">Student Portal account</h2><p>Passwords are never shown or returned by this page.</p></div>
@@ -157,7 +172,9 @@ render_app_page_start('Student Details', 'View saved student, academic placement
         </form>
     <?php endif; ?>
 </section>
+<?php endif; ?>
 
+<?php if ($profileAccess['can_view_guardians']): ?>
 <section class="students-detail-panel students-related-panel" aria-labelledby="student-parents-title">
     <div class="students-related-heading">
         <div><h2 id="student-parents-title">Linked parents and guardians</h2><p>Current active relationships recorded for this student.</p></div>
@@ -184,7 +201,9 @@ render_app_page_start('Student Details', 'View saved student, academic placement
         </div>
     <?php endif; ?>
 </section>
+<?php endif; ?>
 
+<?php if ($profileAccess['can_view_fees']): ?>
 <section class="students-detail-panel students-fee-summary" aria-labelledby="student-fees-title">
     <div class="students-related-heading">
         <div><h2 id="student-fees-title">Fee assignment summary</h2><p>Read-only totals from existing fee assignments; no fee operations are performed here.</p></div>
@@ -195,4 +214,5 @@ render_app_page_start('Student Details', 'View saved student, academic placement
         <div><span>Outstanding</span><strong><?php echo e(number_format((float) $student['fee_summary']['outstanding_amount'], 2)); ?></strong></div>
     </div>
 </section>
+<?php endif; ?>
 <?php render_app_page_end('admin'); ?>

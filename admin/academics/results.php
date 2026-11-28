@@ -91,7 +91,7 @@ render_app_page_start(
                         <?php $hasMark = $student['marks_obtained'] !== null; ?>
                         <?php $canEditStudentResult = $hasMark ? $canEditResults : $canCreateResults; ?>
                         <tr>
-                            <td><?php echo e($student['full_name']); ?></td><td><?php echo e($student['student_code']); ?></td>
+                            <td><a href="<?php echo e(route_url('/admin/students/view') . '?id=' . (int) $student['student_id']); ?>"><?php echo e($student['full_name']); ?></a></td><td><?php echo e($student['student_code']); ?></td>
                             <td><?php if ($canEditStudentResult): ?><input class="form-control exam-mark-input" type="number" min="0" max="<?php echo e((string) $exam['max_marks']); ?>" step="0.01" name="marks[<?php echo (int) $student['student_id']; ?>]" value="<?php echo $hasMark ? e((string) $student['marks_obtained']) : ''; ?>" aria-label="Marks for <?php echo e($student['full_name']); ?>"><?php else: ?><?php echo $hasMark ? e((string) $student['marks_obtained']) : '—'; ?><?php endif; ?></td>
                             <td><?php echo $hasMark ? e(examination_results_percentage((string) $student['marks_obtained'], (string) $exam['max_marks'])) . '%' : '—'; ?></td>
                             <td><?php echo $hasMark ? 'Recorded' : 'Not entered'; ?></td>

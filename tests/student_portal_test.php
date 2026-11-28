@@ -153,11 +153,11 @@ $check(
 );
 $check(
     is_string($sidebar)
-        && !str_contains($sidebar, '/student/assignments')
-        && !str_contains($sidebar, '/student/materials')
+        && str_contains($sidebar, '/student/assignments')
+        && str_contains($sidebar, '/student/study-materials')
         && !str_contains($sidebar, '/student/leave')
         && !str_contains($sidebar, '/student/documents'),
-    'Keep unsupported assignments, study materials, leave, and document modules hidden'
+    'Keep leave and document modules hidden while exposing supported assignment and study-material modules'
 );
 $check(
     is_string($receiptDownload)

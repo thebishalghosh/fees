@@ -516,6 +516,14 @@ function require_placeholder_route_access(): void
             '/student/fees.php',
             '/student/announcements.php',
             '/student/notifications.php',
+            '/student/study-materials.php',
+            '/student/study-material-preview.php',
+            '/student/study-material-download.php',
+            '/student/study-material-tracking.php',
+            '/student/study-material-file.php',
+            '/student/assignments.php',
+            '/student/assignment-reference.php',
+            '/student/assignment-submission-file.php',
             '/student/id-card.php',
             '/student/receipts/download.php' => 'student.profile.view',
             '/student/verify-email.php' => 'student.profile.view',
@@ -677,13 +685,21 @@ function require_placeholder_route_access(): void
     }
     $section = explode('/', $relativePath)[0] ?? '';
     $action = pathinfo($relativePath, PATHINFO_FILENAME);
+    if ($section === $relativePath
+        && in_array(
+            $action,
+            ['study-materials', 'study-material-analytics', 'assignments', 'assignment-file'],
+            true
+        )) {
+        $section = $action;
+    }
     $permission = null;
 
     if (in_array($relativePath, ['dashboard.php', 'index.php'], true)) {
         $permission = 'dashboard.view';
     } elseif ($relativePath === 'institution-logo.php') {
         $permission = 'dashboard.view';
-    } elseif (in_array($section, ['parents', 'students', 'admissions', 'courses', 'batches', 'fees', 'payments', 'receipts', 'reports', 'academics', 'notifications', 'settings', 'staff', 'audit'], true)) {
+    } elseif (in_array($section, ['parents', 'students', 'admissions', 'courses', 'batches', 'fees', 'payments', 'receipts', 'reports', 'academics', 'notifications', 'settings', 'staff', 'audit', 'study-materials', 'study-material-analytics', 'assignments', 'assignment-file'], true)) {
         [$permission, $legacyPermission] = admin_route_permissions($relativePath, $section, $action);
     }
 
@@ -696,8 +712,42 @@ function require_placeholder_route_access(): void
         && user_has_compatible_permission('students.edit', 'students.manage');
     $superAdminClassRoute = $user['user_type'] === 'super_admin'
         && in_array($relativePath, ['academics/classes.php', 'academics/create-class.php'], true);
+    $assignmentRoute = in_array($section, ['assignments', 'assignment-file'], true);
+    $assignmentAuthorized = $assignmentRoute
+        && (
+            user_has_permission('assignments.view')
+            || user_has_permission('assignments.manage')
+            || user_has_permission('assignments.create')
+            || user_has_permission('assignments.edit')
+            || user_has_permission('assignments.evaluate')
+            || user_has_compatible_permission('assignments.manage', 'academics.manage')
+        );
+    $studentProfileAuthorized = $relativePath === 'students/view.php'
+        && in_array(strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')), ['GET', 'HEAD'], true)
+        && (
+            user_has_permission('students.view')
+            || user_has_permission('students.manage')
+            || user_has_permission('admissions.view')
+            || user_has_permission('academic_years.view')
+            || user_has_permission('academics.manage')
+            || user_has_permission('attendance.view')
+            || user_has_permission('examinations.view')
+            || user_has_permission('results.view')
+            || user_has_permission('assignments.view')
+            || user_has_permission('assignments.manage')
+            || user_has_permission('assignments.create')
+            || user_has_permission('assignments.edit')
+            || user_has_permission('assignments.evaluate')
+            || user_has_permission('study_materials.view')
+            || user_has_permission('study_materials.manage')
+            || user_has_permission('student_fees.view')
+            || user_has_permission('fees.view')
+            || user_has_permission('fees.manage')
+        );
     if (!$superAdminClassRoute
         && !$studentPhotoEditorRead
+        && !$assignmentAuthorized
+        && !$studentProfileAuthorized
         && !user_has_compatible_permission($permission, $legacyPermission ?? $permission)) {
         http_response_code(403);
         exit('Forbidden.');
@@ -707,6 +757,14 @@ function require_placeholder_route_access(): void
 function admin_route_permissions(string $relativePath, string $section, string $action): array
 {
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    if (in_array($section, ['assignments', 'assignment-file'], true)) {
+        $operation = $method === 'POST' ? 'manage' : 'view';
+        return ['assignments.' . $operation, 'assignments.manage'];
+    }
+    if (in_array($section, ['study-materials','study-material-analytics'], true)) {
+        $operation = $method === 'POST' ? 'manage' : 'view';
+        return ['study_materials.' . $operation, 'study_materials.manage'];
+    }
     $operation = match (true) {
         in_array($action, ['store', 'create'], true) => 'create',
         in_array($action, ['update', 'edit'], true) => 'edit',

@@ -152,7 +152,7 @@ if ($academicConfiguration['academic_model'] !== null) {
                             <div class="table-responsive"><table class="table attendance-table align-middle">
                                 <thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Status</th></tr></thead>
                                 <tbody><?php foreach ($sessionRoster as $sessionStudent): ?><tr>
-                                    <td><strong><?php echo e($sessionStudent['full_name']); ?></strong></td>
+                                    <td><a href="<?php echo e(route_url('/admin/students/view') . '?id=' . (int) $sessionStudent['id']); ?>"><?php echo e($sessionStudent['full_name']); ?></a></td>
                                     <td><?php echo e($sessionStudent['student_code']); ?></td>
                                     <td><?php if (in_array((int) $sessionStudent['id'], $editableSessionStudentIds, true)): ?><label class="visually-hidden" for="session-attendance-<?php echo (int) $sessionStudent['id']; ?>">Attendance status for <?php echo e($sessionStudent['full_name']); ?></label><select class="form-select attendance-status-select" id="session-attendance-<?php echo (int) $sessionStudent['id']; ?>" name="attendance[<?php echo (int) $sessionStudent['id']; ?>]" required><option value="">Choose status</option><?php foreach (['present' => 'Present', 'absent' => 'Absent', 'late' => 'Late', 'excused' => 'Excused'] as $status => $label): ?><option value="<?php echo e($status); ?>"<?php echo ($sessionStudent['attendance_status'] ?? '') === $status ? ' selected' : ''; ?>><?php echo e($label); ?></option><?php endforeach; ?></select><?php else: ?><?php echo e(ucfirst((string) ($sessionStudent['attendance_status'] ?? 'Not recorded'))); ?><?php endif; ?></td>
                                 </tr><?php endforeach; ?></tbody>
@@ -161,7 +161,7 @@ if ($academicConfiguration['academic_model'] !== null) {
                         </form>
                     <?php else: ?>
                         <p>This register is read-only because you cannot update every attendance entry.</p>
-                        <div class="table-responsive"><table class="table attendance-table align-middle"><thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Status</th></tr></thead><tbody><?php foreach ($sessionRoster as $sessionStudent): ?><tr><td><strong><?php echo e($sessionStudent['full_name']); ?></strong></td><td><?php echo e($sessionStudent['student_code']); ?></td><td><?php echo e(ucfirst((string) ($sessionStudent['attendance_status'] ?? 'Not recorded'))); ?></td></tr><?php endforeach; ?></tbody></table></div>
+                        <div class="table-responsive"><table class="table attendance-table align-middle"><thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Status</th></tr></thead><tbody><?php foreach ($sessionRoster as $sessionStudent): ?><tr><td><a href="<?php echo e(route_url('/admin/students/view') . '?id=' . (int) $sessionStudent['id']); ?>"><?php echo e($sessionStudent['full_name']); ?></a></td><td><?php echo e($sessionStudent['student_code']); ?></td><td><?php echo e(ucfirst((string) ($sessionStudent['attendance_status'] ?? 'Not recorded'))); ?></td></tr><?php endforeach; ?></tbody></table></div>
                     <?php endif; ?>
                 <?php endif; ?>
             </section>

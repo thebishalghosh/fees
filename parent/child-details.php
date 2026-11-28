@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/page-placeholder.php';
 require_once __DIR__ . '/../services/parent-portal-service.php';
+require_once __DIR__ . '/../services/student-profile-service.php';
 
 require_http_methods(['GET', 'HEAD']);
 require_placeholder_route_access();
@@ -34,6 +35,16 @@ $student = parent_portal_get_student(
     $studentId
 );
 if ($student === null) {
+    http_response_code(404);
+    exit('Student not found.');
+}
+$profileAccess = student_profile_access(
+    $db,
+    (int) $user['institution_id'],
+    $studentId,
+    $student
+);
+if ($profileAccess === null) {
     http_response_code(404);
     exit('Student not found.');
 }
@@ -99,7 +110,7 @@ render_app_page_start(
             </dl>
         </article>
 
-        <?php if ($student['can_view_fees']): ?>
+        <?php if ($profileAccess['can_view_fees']): ?>
             <article class="parent-student-info-card">
                 <h3><i class="bi bi-cash-stack" aria-hidden="true"></i>Fee summary <span class="parent-fee-note">INR</span></h3>
                 <dl class="parent-fee-summary-list">
@@ -112,7 +123,7 @@ render_app_page_start(
         <?php endif; ?>
     </div>
 
-    <?php if ($student['can_view_fees']): ?>
+    <?php if ($profileAccess['can_view_fees']): ?>
         <section class="parent-payments-panel" aria-labelledby="student-payments-title">
             <div class="parent-payments-heading">
                 <div>

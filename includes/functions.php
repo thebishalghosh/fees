@@ -81,12 +81,21 @@ function log_error(string $event, array $context = []): void
         ? $event
         : 'application_error';
     $safeContext = [];
-    foreach (['error_type', 'operation', 'reference', 'source', 'line', 'status', 'error_code'] as $key) {
+    foreach (['error_type', 'error_message', 'operation', 'reference', 'source', 'line', 'status', 'error_code'] as $key) {
         if (!array_key_exists($key, $context) || !is_scalar($context[$key])) {
             continue;
         }
 
         $value = (string) $context[$key];
+        if ($key === 'error_message') {
+            $value = preg_replace('/[\r\n\t]+/', ' ', $value) ?? '';
+            $value = substr($value, 0, 500);
+            $value = preg_replace(
+                '/\b(password|passphrase|secret|token|authorization)\b\s*[:=]\s*[^,\s;]+/i',
+                '$1=[redacted]',
+                $value
+            ) ?? $value;
+        }
         if ($key === 'source') {
             $value = basename($value);
         }

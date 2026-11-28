@@ -46,13 +46,14 @@ function render_app_page_start(
     string $title,
     string $subtitle,
     string $context = 'admin',
-    array $pageStyles = []
+    array $pageStyles = [],
+    string $bodyClass = ''
 ): void
 {
     $institutionBranding = institution_branding_get_for_current_user();
     render_page_head($title, $pageStyles, $institutionBranding);
     ?>
-<body class="app-page<?php echo $context === 'admin' ? ' app-page-admin' : ''; ?><?php echo $context === 'admin' && current_platform_admin() !== null ? ' app-page-platform-admin' : ''; ?>">
+<body class="app-page<?php echo $context === 'admin' ? ' app-page-admin' : ''; ?><?php echo $context === 'admin' && current_platform_admin() !== null ? ' app-page-platform-admin' : ''; ?><?php echo $bodyClass !== '' ? ' ' . e($bodyClass) : ''; ?>">
 <?php render_site_header($context); ?>
 <div class="app-layout">
     <?php render_sidebar_nav($context); ?>

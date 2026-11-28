@@ -116,7 +116,8 @@ function parent_portal_get_student(
         "SELECT s.id, s.student_code, s.full_name, s.photo_path, s.date_of_birth,
                 s.gender, s.admission_date, s.status AS student_status,
                 ay.name AS academic_year_name, c.name AS class_name,
-                b.name AS batch_name, psr.relationship_type, psr.can_view_fees,
+                b.name AS batch_name, psr.relationship_type,
+                psr.can_view_academics, psr.can_view_fees,
                 COALESCE((
                     SELECT SUM(sfa.total_fee)
                     FROM student_fee_assignments sfa
@@ -163,6 +164,7 @@ function parent_portal_get_student(
     }
 
     $student['id'] = (int) $student['id'];
+    $student['can_view_academics'] = (bool) $student['can_view_academics'];
     $student['can_view_fees'] = (bool) $student['can_view_fees'];
     if (!$student['can_view_fees']) {
         $student['assigned_fee_total'] = null;
